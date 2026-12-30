@@ -1,0 +1,254 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>off-on carom</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 65% 35%,#17594f,#062f2d 65%,#042523);color:#fff5d9;font:15px system-ui;min-height:100dvh;display:grid;place-items:center;user-select:none}
+main{display:flex;align-items:center;gap:5vw;padding:18px}aside{width:clamp(248px,24vw,345px)}header{font:clamp(34px,3.7vw,56px) Georgia;letter-spacing:-2px}header i{color:#efbc69}small{display:block;color:#e6bb78;letter-spacing:4px;font:bold 10px system-ui;margin:0 0 10px}button{cursor:pointer;color:inherit;font:600 14px system-ui;border:0;background:none;padding:12px;border-radius:9px}button:hover{filter:brightness(1.18);background-color:#ffffff13}
+nav{margin:26px 0;display:flex;background:#001d1e94;border:1px solid #ffffff21;padding:4px;border-radius:13px}nav button{flex:1;padding:11px 2px;font-size:13px}
+.on,button.on:hover{background:linear-gradient(#ffdb92,#e4ab5c);color:#321d11}
+.player{display:flex;align-items:center;gap:14px;border:1px solid #ffffff21;background:#02202161;padding:16px;border-radius:13px;margin:10px 0;font-weight:600}
+.active{border-color:#edbe74;background:#ffffff0d}
+.player:before{content:'';width:32px;height:32px;border-radius:50%;background:radial-gradient(#353639,#111 45%,#484849 49%,#161719 65%);box-shadow:0 3px 4px #0007,inset 0 1px #fff6}
+#light:before{background:radial-gradient(#fff8dd,#e9cca0 45%,#fff8dd 49%,#f2dcb0 65%)}
+b{margin-left:auto;font-size:22px}sub{font-size:13px;color:#c4d0c5;vertical-align:baseline}
+#status{color:#ffcf81;font:25px Georgia;margin-top:26px}p{line-height:1.6;color:#d2e1d6;font-size:14px}#hint{min-height:50px;margin:8px 0 18px}
+footer{display:flex;justify-content:space-between;gap:8px}footer button{flex:1;border:1px solid #ffffff35}
+canvas{width:min(63vw,92dvh,870px);aspect-ratio:1;touch-action:none;cursor:crosshair;border-radius:4%;box-shadow:0 23px 42px #0007,0 6px 0 #27150f}
+dialog{max-width:min(420px,92vw);background:#103c39;color:inherit;border:1px solid #c59555;border-radius:20px;padding:26px}dialog::backdrop{background:#021411b8}h2{font:32px Georgia;margin:0}dialog button{width:100%}
+@media(max-aspect-ratio:11/10){main{flex-direction:column;gap:12px;padding:10px;width:100%}aside{display:contents}header{font-size:32px}small{display:none}nav{margin:0;width:min(95vw,470px)}nav button{padding:7px}section{display:flex;width:min(95vw,640px);gap:10px}.player{margin:0;flex:1;padding:8px;gap:6px;font-size:13px}.player:before{width:22px;height:22px}b{font-size:17px}canvas{order:3;width:min(95vw,65dvh)}#status{order:4;margin:5px 0 0;font-size:22px}#hint{order:5;min-height:0;margin:0;text-align:center;font-size:13px}footer{order:6;width:min(92vw,450px)}}
+@media(max-height:560px) and (min-aspect-ratio:11/10){main{padding:5px;gap:3vw}aside{width:30vw;min-width:215px}small{display:none}header{font-size:30px}nav{margin:8px 0}.player,nav button,footer button{padding:6px}.player{margin:5px 0}#status{margin-top:10px;font-size:20px}#hint{margin:4px 0;font-size:12px;min-height:40px}}
+</style>
+<main><aside><small>◆　 NOOBNOT　 ◆</small><header>off-on <i>carom</i></header>
+<nav><button id=cpu class=on>Vs Computer</button><button id=duo>2 Players</button></nav>
+<section><div class=player id=dark><span></span><b></b></div><div class=player id=light><span></span><b></b></div></section>
+<div id=status></div><p id=hint></p><footer><button id=help>How to play</button><button id=restart>↻ New game</button></footer></aside>
+<canvas width=1440 height=1440 id=board aria-label="Carrom board. Drag back from the blue striker to shoot."></canvas></main>
+<dialog id=panel><h2 id=heading></h2><p id=copy></p><button class=on id=yes>Continue</button><button id=no>Cancel</button></dialog>
+<script>
+const $=s=>document.getElementById(s),board=$('board'),ctx=board.getContext('2d'),wood=document.createElement('canvas')
+wood.width=wood.height=1440
+let c=wood.getContext('2d')
+const pi=Math.PI,tau=2*pi,ink='#46201b',red='#ae3021',gold='#efc276',holes=[[61,61],[659,61],[61,659],[659,659]]
+function disk(x,y,r,color,stroke=0){c.beginPath();c.arc(x,y,r,0,tau);if(stroke){c.strokeStyle=color;c.lineWidth=stroke;c.stroke()}else{c.fillStyle=color;c.fill()}}
+function line(x,y,u,v,color,w=1){c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=color;c.lineWidth=w;c.stroke()}
+function box(x,y,w,h,r,color){c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=color;c.fill()}
+function grad(x,y,u,v,...cols){let g=c.createLinearGradient(x,y,u,v);cols.forEach((a,i)=>g.addColorStop(i/(cols.length-1),a));return g}
+c.scale(2,2)
+box(0,0,720,720,28,grad(0,0,550,720,'#ae6033','#411e18','#884323','#321712'))
+for(let i=0;i<4;i++){
+ c.save();c.translate(360,360);c.rotate(i*pi/2);c.translate(-360,-360)
+ for(let j=0;j<350;j++){let y=2+Math.random()*34;line(25+Math.random()*300,y,390+Math.random()*300,y+Math.random()*1.5,j%3?'#2308022b':'#ffb26b25',Math.random())}
+ for(let y of [4,30,34])line(22,y,698,y,'#eaaa6277',1)
+ box(2,2,87,35,13,'#261b19');box(2,2,35,87,13,'#261b19')
+ for(let x of [19,70]){disk(x,18,4,gold);line(x-2,16,x+2,20,ink)}
+ disk(18,70,4,gold);c.restore()
+}
+c.shadowColor='#130400';c.shadowBlur=14;box(38,38,644,644,22,grad(38,38,682,682,'#dcac70','#f9dda6','#f3cf91','#d89c5e'));c.shadowBlur=0
+for(let i=0;i<3700;i++){let y=45+Math.random()*630,x=46+Math.random()*500;line(x,y,Math.min(674,x+Math.random()*440),y+Math.random()*2,i%2?'#9b592a0c':'#fffbea20',Math.random()*1.5)}
+c.save();c.translate(360,360)
+for(let i=0;i<4;i++){
+ c.rotate(pi/2)
+ for(let y of [-238,-207])line(-189,y,189,y,ink,y===-238?4:1.5)
+ for(let x of [-189,189]){disk(x,-222.5,16,ink,2);disk(x,-222.5,13,red);disk(x,-222.5,10,'#e89256',1)}
+ line(-265,-265,-146,-146,ink,2)
+ line(-265,-265,-259,-246,ink,2);line(-265,-265,-246,-259,ink,2)
+ c.beginPath();c.arc(-130,-130,23,pi*1.4,pi*3.1);c.strokeStyle=ink;c.lineWidth=2;c.stroke()
+ disk(-130,-130,5,red)
+}
+for(let r of [89,84,68,22,18])disk(0,0,r,r===84?red:ink,r===84?4:1.7)
+for(let i=0;i<16;i++){c.rotate(pi/8);c.beginPath();c.moveTo(-9,-22);c.lineTo(0,-79);c.lineTo(9,-22);c.lineTo(0,-34);c.closePath();c.fillStyle=i%2?ink:red;c.fill()}
+disk(0,0,16,red);c.restore()
+for(let [x,y] of holes){disk(x,y,25,'#633820');disk(x,y,23,grad(x,y-20,x,y+22,'#090707','#291813','#563021'));disk(x,y,20,'#100d0c')}
+c=ctx;c.scale(2,2)
+let pieces,striker,turn,local=false,phase,drag,potted,covered,pending,shots,botTime,winner
+const base=()=>turn?137.5:582.5,bot=()=>!local&&turn===1,names=()=>local?['Player 1','Player 2']:['You','Computer']
+function piece(x,y,type){return {x,y,type,r:type===3?19:13,vx:0,vy:0,out:false}}
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+function clearSpot(p){return pieces.every(q=>q.out||q===p||distance(p,q)>p.r+q.r+.2)}
+function place(x){
+ for(let i=0;i<=400;i++){
+  let u=x+(i%2?1:-1)*Math.ceil(i/2)*2
+  if(u>=171&&u<=549&&clearSpot({x:u,y:base(),r:19})){striker=piece(u,base(),3);return true}
+ }
+ return false
+}
+function start(mode){
+ local=mode;turn=0;covered=pending=winner=-1;shots=0;pieces=[piece(360,360,2)]
+ for(let ring=1;ring<=2;ring++)for(let i=0;i<6;i++)for(let j=0;j<ring;j++){
+ let a=i*pi/3+.16,b=a+pi/3
+ pieces.push(piece(360+26.25*((ring-j)*Math.cos(a)+j*Math.cos(b)),360+26.25*((ring-j)*Math.sin(a)+j*Math.sin(b)),ring===1?i%2:j))
+ }
+ $('cpu').classList.toggle('on',!local);$('duo').classList.toggle('on',local);ready()
+}
+function ready(){
+ phase='aim';drag=null;potted=[];place(360);botTime=performance.now()+1000;ui()
+}
+function score(t){return pieces.filter(p=>p.type===t&&p.out).length}
+function ui(){
+ for(let i=0;i<2;i++){let el=$(i?'light':'dark');el.classList.toggle('active',i===turn);el.firstChild.textContent=names()[i]+(covered===i?' ♛':'');el.lastChild.innerHTML=score(i)+'<sub> / 9</sub>'}
+ $('status').textContent=winner>=0?names()[winner]+(local||winner?' wins!':' win!'):bot()?'Computer is aiming…':local?names()[turn]+'’s turn':'Your turn'
+ $('hint').textContent=winner>=0?'Start a new game for another round.':pending>=0?'Cover the queen by pocketing your own disc now.':bot()?'You play black. The computer plays ivory.':'Tap the baseline to place. Pull back from the blue striker and release to shoot.'
+}
+function respot(p){
+ p.vx=p.vy=0
+ for(let i=0;i<2000;i++){p.x=360+Math.sqrt(i)*5*Math.cos(i*2.4);p.y=360+Math.sqrt(i)*5*Math.sin(i*2.4);if(clearSpot(p)){p.out=false;return}}
+}
+function finish(){
+ const foul=striker.out,own=potted.some(p=>p.type===turn),queen=potted.includes(pieces[0])
+ if(foul){let due=pieces.find(p=>p.type===turn&&p.out);if(due)respot(due)}
+ if(pending===turn||queen){
+  if(!foul&&own)covered=turn
+  else if(queen&&!foul)pending=turn
+  else respot(pieces[0])
+  if(!queen||foul||own)pending=-1
+ }
+ for(let t of [turn,1-turn])if(score(t)===9){
+  if(covered<0)respot(pieces.find(p=>p.type===t))
+  else {winner=turn=t;phase='end';ui();show('Game over', $('status').textContent+'<br>Black '+score(0)+' · Ivory '+score(1)+'<br>Queen covered by '+names()[covered]+'.','Play again',()=>start(local));return}
+ }
+ if(foul||(!own&&!queen))turn=1-turn
+ ready()
+ if(foul)$('hint').textContent='Striker foul. One pocketed disc returns if available.'
+}
+function shoot(x,y){
+ if(phase!=='aim')return
+ phase='roll';shots++;drag=null;striker.vx=x;striker.vy=y
+ $('status').textContent='Shot in play';$('hint').textContent=''
+}
+function step(dt){
+ const all=[...pieces,striker]
+ for(let p of all){
+  if(p.out)continue
+  p.x+=p.vx*dt;p.y+=p.vy*dt
+  if(holes.some(([x,y])=>Math.hypot(x-p.x,y-p.y)<22)){
+   p.out=true;if(p!==striker)potted.push(p);continue
+  }
+  for(let k of ['x','y']){
+   const low=38+p.r,high=682-p.r
+   if(p[k]<low||p[k]>high){p[k]=Math.max(low,Math.min(high,p[k]));p['v'+k]*=-.83}
+  }
+  let speed=Math.hypot(p.vx,p.vy),f=speed?Math.max(0,1-dt*(240/speed+.25)):0
+  p.vx*=f;p.vy*=f
+ }
+ for(let i=0;i<all.length;i++)for(let j=0;j<i;j++){
+  const a=all[i],b=all[j];if(a.out||b.out)continue
+  let dx=b.x-a.x,dy=b.y-a.y,r=a.r+b.r
+  if(dx*dx+dy*dy>=r*r)continue
+  let d=Math.hypot(dx,dy)||.001,nx=dx/d,ny=dy/d,gap=(r-d)/2
+  a.x-=nx*gap;a.y-=ny*gap;b.x+=nx*gap;b.y+=ny*gap
+  let v=((a.vx-b.vx)*nx+(a.vy-b.vy)*ny)*.96
+  if(v>0){a.vx-=nx*v;a.vy-=ny*v;b.vx+=nx*v;b.vy+=ny*v}
+ }
+ if(!all.some(p=>!p.out&&(p.vx||p.vy)))finish()
+}
+function blocked(a,b,skip,r){
+ let x=b.x-a.x,y=b.y-a.y
+ return pieces.some(p=>{
+  if(p.out||p===skip)return false
+  let t=Math.min(1,Math.max(0,((p.x-a.x)*x+(p.y-a.y)*y)/(x*x+y*y||1)))
+  return Math.hypot(p.x-a.x-t*x,p.y-a.y-t*y)<r
+ })
+}
+function computer(){
+ let best=null
+ const targets=pieces.filter(p=>!p.out&&p.type!==0)
+ for(const p of targets)for(const [x,y] of holes){
+  let h={x,y},d=distance(h,p),nx=(x-p.x)/d,ny=(y-p.y)/d
+  if(blocked(p,h,p,26))continue
+  let contact={x:p.x-32*nx,y:p.y-32*ny}
+  for(let u=175;u<550;u+=12){
+   let s={x:u,y:base(),r:19}
+   if(!clearSpot(s)||blocked(s,contact,p,32))continue
+   let len=distance(contact,s),dx=(contact.x-u)/len,dy=(contact.y-s.y)/len
+   let alignment=dx*nx+dy*ny
+   if(alignment<.52)continue
+   let rank=alignment*700-len*.32-d*.4+(p.type===2?80:0)
+   if(!best||rank>best.rank)best={rank,u,angle:Math.atan2(dy,dx),power:Math.min(1340,Math.sqrt(670*len+(760*d+85000)/(alignment*alignment)))}
+  }
+ }
+ if(best)place(best.u)
+ else{
+  let p=targets.sort((a,b)=>distance(a,striker)-distance(b,striker))[0]
+  place(190+Math.random()*340)
+  best={angle:Math.atan2(p.y-striker.y,p.x-striker.x),power:1050}
+ }
+ let a=best.angle+(Math.random()-.5)*.044
+ shoot(Math.cos(a)*best.power,Math.sin(a)*best.power)
+}
+function point(e){
+ let r=board.getBoundingClientRect()
+ return {x:(e.clientX-r.left)*720/r.width,y:(e.clientY-r.top)*720/r.height}
+}
+function velocity(){
+ const x=striker.x-drag.x,y=striker.y-drag.y,d=Math.hypot(x,y)||1,power=Math.min(1,d/112)
+ return {x:x/d*power*1440,y:y/d*power*1440,power}
+}
+board.onpointerdown=e=>{
+ if(phase!=='aim'||bot()||drag||e.button!==0)return
+ const p=point(e)
+ if(distance(p,striker)>35){
+  if(Math.abs(p.y-base())<43)place(Math.max(171,Math.min(549,p.x)))
+  return
+ }
+ board.setPointerCapture(e.pointerId)
+ drag={...p,id:e.pointerId}
+}
+board.onpointermove=e=>{if(drag?.id===e.pointerId)Object.assign(drag,point(e))}
+board.onpointerup=e=>{
+ if(drag?.id!==e.pointerId)return
+ Object.assign(drag,point(e))
+ const v=velocity();drag=null
+ if(v.power>.065)shoot(v.x,v.y);else ui()
+}
+board.onpointercancel=board.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;ui()}}
+const palette=[['#575454','#171618','#060505'],['#fff8e2','#f2d49f','#997043'],['#ff6c55','#cb1c27','#780d16'],['#70eaff','#1284b0','#083652']]
+function drawPiece(p){
+ if(p.out)return
+ const {x,y,r,type}=p,[a,b,d]=palette[type]
+ c.shadowColor='#37160088';c.shadowBlur=7;c.shadowOffsetY=5;disk(x,y+1,r,d)
+ c.shadowBlur=c.shadowOffsetY=0
+ disk(x,y,r-.6,grad(x-r,y-r,x+r,y+r,a,b,d))
+ disk(x,y,r*.72,a,1);disk(x,y,r*.57,d,1)
+ disk(x,y,r*.44,grad(x,y-r*.5,x,y+r*.5,b,a))
+ if(type===3){disk(x,y,5,'#f4f5d3');disk(x,y,3,'#184866')}
+}
+let last=performance.now()
+function frame(t){
+ const elapsed=Math.min(.05,(t-last)/1000);last=t
+ if(!$('panel').open&&!document.hidden){
+  if(phase==='aim'&&bot()&&t>botTime)computer()
+  const n=Math.ceil(elapsed*240)
+  for(let i=0;i<n&&phase==='roll';i++)step(elapsed/n)
+ }
+ c.drawImage(wood,0,0,720,720)
+ if(phase==='aim'){
+  disk(striker.x,striker.y,24+Math.sin(t/250)*2,'#fffceb',2.5)
+  if(drag){
+   let v=velocity(),x=striker.x,y=striker.y,a=Math.atan2(v.y,v.x)
+   c.save();c.translate(x,y);c.rotate(a)
+   for(let i=32;i<42+v.power*270;i+=12){if(x+i*Math.cos(a)<39||x+i*Math.cos(a)>681||y+i*Math.sin(a)<39||y+i*Math.sin(a)>681)break;disk(i,0,2.7,'#103e48')}
+   line(-22,0,-22-v.power*95,0,'#fff9df',9);line(-22,0,-22-v.power*95,0,v.power>.85?red:'#158c92',5)
+   c.restore()
+   $('status').textContent='Power '+Math.round(v.power*100)+'%'
+  }
+ }
+ pieces.forEach(drawPiece)
+ if(phase!=='end')drawPiece(striker)
+ requestAnimationFrame(frame)
+}
+function show(title,description,label,action){
+ drag=null
+ $('heading').textContent=title;$('copy').innerHTML=description;$('yes').textContent=label
+ $('no').hidden=label==='Got it'
+ $('yes').onclick=()=>{$('panel').close();action()}
+ $('panel').showModal()
+}
+$('no').onclick=()=>$('panel').close()
+function change(mode){
+ if(!shots||winner>=0)start(mode)
+ else show('New game?','This will clear the current board and scores.','Start over',()=>start(mode))
+}
+$('cpu').onclick=()=>{if(local)change(false)}
+$('duo').onclick=()=>{if(!local)change(true)}
+$('restart').onclick=()=>change(local)
+$('help').onclick=()=>show('How to play','<strong>Black breaks from the bottom.</strong> Ivory plays from the top. Choose 2 Players to take turns on one device.<br><br>Tap along your baseline to place the blue striker. Drag back from it and release. A longer pull gives more power. Return to the center to cancel.<br><br>Pocket your color to shoot again. Sinking the striker costs your turn and returns one of your discs if possible.<br><br>Pocket the red queen and one of your discs on the same or next shot to cover it. Clear all nine of your discs after either side covers the queen. Otherwise your last disc comes back.','Got it',()=>{})
+start(false);requestAnimationFrame(frame)
+</script></html>
