@@ -28,11 +28,42 @@ dialog{max-width:min(420px,92vw);background:#103c39;color:inherit;border:1px sol
 #shop footer{margin-top:20px;width:100%}
 @media(max-aspect-ratio:11/10){#custom{order:6;width:min(92vw,450px);margin:0;padding:8px}canvas#board{width:min(94vw,58dvh)}}
 @media(max-height:560px){#custom{padding:6px;margin-bottom:5px}#shop{padding:12px}#shop h2{font-size:21px}#shop label{padding:4px 0}#shop footer{margin-top:8px}.choices canvas{width:80px;margin:auto}.choices button{padding:0 0 5px}}
+.tools{display:flex;gap:8px;margin:8px 0}
+.tools button{flex:1;padding:9px 3px;border:1px solid #e7bc755e;color:#ffe3ab;font-size:13px}
+#panel{max-height:90dvh;overflow:auto}
+#panel strong{color:#ffcf82}
+@media(max-aspect-ratio:11/10){.tools{order:5;margin:0;width:min(94vw,450px)}main{gap:8px}canvas#board{width:min(94vw,calc(100dvh - 374px));min-width:min(90vw,300px)}}
+@media(max-height:570px) and (min-aspect-ratio:11/10){.tools button{padding:5px}.player{padding:3px}#hint{margin:2px 0}main{gap:1vw}header{font-size:24px}}
+body.wide{overflow:hidden;height:100dvh}
+.wide main{padding:5px;gap:1vw;flex-direction:row;width:100%;justify-content:center}
+.wide aside{display:flex;flex-direction:column;width:clamp(144px,22vw,280px);gap:6px}
+.wide header,.wide small,.wide nav,.wide #custom,.wide #restart{display:none}
+.wide canvas#board{width:min(calc(100dvh - 12px),calc(98vw - clamp(144px,22vw,280px) - 12px));min-width:0}
+.wide section,.wide footer,.wide .tools{width:100%;margin:0}
+.wide .tools{flex-direction:column;gap:5px}
+.wide .player{margin:4px 0;padding:7px;font-size:13px;gap:5px}
+.wide .player:before{width:18px;height:18px}
+.wide #status{font-size:18px;margin:0}
+.wide #hint{margin:0;font-size:12px;line-height:1.35;min-height:0}
+.wide button{padding:7px}
+.wide b{font-size:16px}
+@media(max-aspect-ratio:6/5){
+.wide main{flex-direction:column;gap:5px}
+.wide aside{display:contents}
+.wide section{display:flex;gap:6px;max-width:540px}
+.wide section .player{flex:1}
+.wide canvas#board{width:min(calc(100vw - 12px),calc(100dvh - 203px));order:2}
+.wide #status{order:3}
+.wide #hint{order:4;text-align:center;max-width:490px}
+.wide .tools{order:5;flex-direction:row;max-width:430px}
+.wide footer{order:6;max-width:430px}
+}
+@media(max-height:340px) and (min-aspect-ratio:6/5){.wide .player,.wide button{padding:3px}.wide aside{gap:2px}}
 </style>
 <main><aside><small>◆　 NOOBNOT　 ◆</small><header>off-on <i>carom</i></header>
 <nav><button id=cpu class=on>Vs Computer</button><button id=duo>2 Players</button></nav>
 <section><div class=player id=dark><span></span><b></b></div><div class=player id=light><span></span><b></b></div></section>
-<div id=status></div><p id=hint></p><button id=custom>✦　Striker &amp; coins</button><footer><button id=help>How to play</button><button id=restart>↻ New game</button></footer></aside>
+<div id=status></div><p id=hint></p><div class=tools><button id=sound>Sound on</button><button id=expand>Full screen</button></div><button id=custom>✦　Striker &amp; coins</button><footer><button id=help>Rules & play</button><button id=restart>↻ New game</button></footer></aside>
 <canvas width=1440 height=1440 id=board aria-label="Carrom board. Drag back from the striker to shoot."></canvas></main>
 <dialog id=shop><h2>Striker &amp; coins</h2>
 <label for=tint>Striker · choose a color<input type=color id=tint></label>
@@ -88,7 +119,70 @@ function place(x){
  }
  return false
 }
+let audioCtx,soundEnabled=true,lastHit=-1,debts=[0,0]
+try{soundEnabled=localStorage.getItem('carom.sound')!=='off'}catch{}
+function soundLabel(){
+ $('sound').textContent=soundEnabled?'Sound on':'Sound off'
+ $('sound').setAttribute('aria-pressed',soundEnabled)
+}
+function unlockSound(){
+ if(!soundEnabled||!window.AudioContext)return
+ if(!audioCtx)audioCtx=new AudioContext()
+ if(audioCtx.state==='suspended')audioCtx.resume()
+}
+document.addEventListener('pointerdown',unlockSound,true)
+document.addEventListener('keydown',unlockSound,true)
+function effect(kind,strength=1){
+ if(!audioCtx||!soundEnabled||document.hidden)return
+ const t=audioCtx.currentTime
+ if(kind==='rail'||kind==='click'){
+  if(t-lastHit<.032||strength<.07)return
+  lastHit=t
+ }
+ const [hz,duration,volume]={
+  shot:[380,.085,.3],click:[1070,.036,.2],rail:[245,.09,.24],pocket:[185,.18,.34],foul:[115,.31,.24],win:[890,.45,.17]
+ }[kind]
+ const level=Math.min(1,Math.sqrt(strength))*volume
+ for(let i=0;i<3;i++){
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain()
+  const start=t+(kind==='pocket'?i*.047:0),len=duration/(1+i*.55)
+  const f=hz*[1,2.37,3.8][i]*(.96+.08*Math.random())
+  o.frequency.setValueAtTime(f,start)
+  o.frequency.exponentialRampToValueAtTime(f*(kind==='foul'?.48:kind==='win'?1.35:.8),start+len)
+  g.gain.setValueAtTime(.0001,start)
+  g.gain.exponentialRampToValueAtTime(level/(i+1),start+.002)
+  g.gain.exponentialRampToValueAtTime(.0001,start+len)
+  o.connect(g).connect(audioCtx.destination)
+  o.start(start);o.stop(start+len)
+ }
+}
+$('sound').onclick=()=>{
+ soundEnabled=!soundEnabled
+ try{localStorage.setItem('carom.sound',soundEnabled?'on':'off')}catch{}
+ unlockSound();soundLabel();effect('click')
+}
+soundLabel()
+function expand(value){
+ window.cancelAim?.()
+ document.body.classList.toggle('wide',value)
+ $('expand').textContent=value?'Exit full screen':'Full screen'
+ $('expand').setAttribute('aria-pressed',value)
+}
+$('expand').onclick=async()=>{
+ const on=!document.body.classList.contains('wide')
+ expand(on)
+ try{
+  if(on&&document.fullscreenEnabled)await document.documentElement.requestFullscreen()
+  if(!on&&document.fullscreenElement)await document.exitFullscreen()
+ }catch{} // The compact layout also works in embedded browsers.
+}
+document.addEventListener('fullscreenchange',()=>expand(!!document.fullscreenElement))
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!document.fullscreenElement&&!document.querySelector('dialog[open]'))expand(false)
+})
+
 function start(mode){
+ debts=[0,0]
  local=mode;turn=0;covered=pending=winner=-1;shots=0;pieces=[piece(360,360,2)]
  for(let ring=1;ring<=2;ring++)for(let i=0;i<6;i++)for(let j=0;j<ring;j++){
  let a=i*pi/3+.16,b=a+pi/3
@@ -101,7 +195,7 @@ function ready(){
 }
 function score(t){return pieces.filter(p=>p.type===t&&p.out).length}
 function ui(){
- for(let i=0;i<2;i++){let el=$(i?'light':'dark');el.classList.toggle('active',i===turn);el.firstChild.textContent=names()[i]+(covered===i?' ♛':'');el.lastChild.innerHTML=score(i)+'<sub> / 9</sub>'}
+ for(let i=0;i<2;i++){let el=$(i?'light':'dark');el.classList.toggle('active',i===turn);el.firstChild.textContent=names()[i]+(covered===i?' ♛':'')+(debts[i]?' −'+debts[i]:'');el.lastChild.innerHTML=score(i)+'<sub> / 9</sub>'}
  $('status').textContent=winner>=0?names()[winner]+(local||winner?' wins!':' win!'):bot()?'Computer is aiming…':local?names()[turn]+'’s turn':'Your turn'
  $('hint').textContent=winner>=0?'Start a new game for another round.':pending>=0?'Cover the queen by pocketing your own disc now.':bot()?'You play black. The computer plays ivory.':'Tap the baseline to place. Pull back from the striker and release to shoot.'
 }
@@ -111,24 +205,33 @@ function respot(p){
 }
 function finish(){
  const foul=striker.out,own=potted.some(p=>p.type===turn),queen=potted.includes(pieces[0])
- if(foul){let due=pieces.find(p=>p.type===turn&&p.out);if(due)respot(due)}
+ let message=''
+ if(foul){debts[turn]++;effect('foul')}
+ for(let i=0;i<2;i++){
+  while(debts[i]&&score(i)){
+   respot(pieces.find(p=>p.type===i&&p.out))
+   debts[i]--
+   message='A coin was returned for a striker foul.'
+  }
+ }
+ if(foul)message=debts[turn]?'Striker foul. One coin owed.':'Striker foul. One coin returned.' 
  if(pending===turn||queen){
   if(!foul&&own)covered=turn
   else if(queen&&!foul)pending=turn
-  else respot(pieces[0])
+  else {respot(pieces[0]);if(!foul)message="Cover missed. The queen returns."}
   if(!queen||foul||own)pending=-1
  }
  for(let t of [turn,1-turn])if(score(t)===9){
-  if(covered<0)respot(pieces.find(p=>p.type===t))
-  else {winner=turn=t;phase='end';ui();show('Game over', $('status').textContent+'<br>Black '+score(0)+' · Ivory '+score(1)+'<br>Queen covered by '+names()[covered]+'.','Play again',()=>start(local));return}
+  if(covered<0){respot(pieces.find(p=>p.type===t));if(pending<0)message="Cover the queen first. Last coin returned."}
+  else {effect('win');winner=turn=t;phase='end';ui();show('Game over', $('status').textContent+'<br>Black '+score(0)+' · Ivory '+score(1)+'<br>Queen covered by '+names()[covered]+'.','Play again',()=>start(local));return}
  }
  if(foul||(!own&&!queen))turn=1-turn
  ready()
- if(foul)$('hint').textContent='Striker foul. One pocketed disc returns if available.'
+ if(message&&pending<0)$('hint').textContent=message
 }
 function shoot(x,y){
  if(phase!=='aim')return
- phase='roll';shots++;drag=null;striker.vx=x;striker.vy=y
+ effect('shot',Math.hypot(x,y)/1440);phase='roll';shots++;drag=null;striker.vx=x;striker.vy=y
  $('status').textContent='Shot in play';$('hint').textContent=''
 }
 function step(dt){
@@ -137,11 +240,11 @@ function step(dt){
   if(p.out)continue
   p.x+=p.vx*dt;p.y+=p.vy*dt
   if(holes.some(([x,y])=>Math.hypot(x-p.x,y-p.y)<22)){
-   p.out=true;if(p!==striker)potted.push(p);continue
+   effect('pocket');p.out=true;if(p!==striker)potted.push(p);continue
   }
   for(let k of ['x','y']){
    const low=38+p.r,high=682-p.r
-   if(p[k]<low||p[k]>high){p[k]=Math.max(low,Math.min(high,p[k]));p['v'+k]*=-.83}
+   if(p[k]<low||p[k]>high){p[k]=Math.max(low,Math.min(high,p[k]));effect('rail',Math.abs(p['v'+k])/750);p['v'+k]*=-.83}
   }
   let speed=Math.hypot(p.vx,p.vy),f=speed?Math.max(0,1-dt*(240/speed+.25)):0
   p.vx*=f;p.vy*=f
@@ -153,7 +256,7 @@ function step(dt){
   let d=Math.hypot(dx,dy)||.001,nx=dx/d,ny=dy/d,gap=(r-d)/2
   a.x-=nx*gap;a.y-=ny*gap;b.x+=nx*gap;b.y+=ny*gap
   let v=((a.vx-b.vx)*nx+(a.vy-b.vy)*ny)*.96
-  if(v>0){a.vx-=nx*v;a.vy-=ny*v;b.vx+=nx*v;b.vy+=ny*v}
+  if(v>0){effect("click",v/640);a.vx-=nx*v;a.vy-=ny*v;b.vx+=nx*v;b.vy+=ny*v}
  }
  if(!all.some(p=>!p.out&&(p.vx||p.vy)))finish()
 }
@@ -338,6 +441,11 @@ function change(mode){
 $('cpu').onclick=()=>{if(local)change(false)}
 $('duo').onclick=()=>{if(!local)change(true)}
 $('restart').onclick=()=>change(local)
-$('help').onclick=()=>show('How to play','<strong>Black breaks from the bottom.</strong> Ivory plays from the top. Choose 2 Players to take turns on one device.<br><br>Tap along your baseline to place the striker. Drag back from it and release. A longer pull gives more power. Return to the center to cancel.<br><br>Pocket your color to shoot again. Sinking the striker costs your turn and returns one of your discs if possible.<br><br>Pocket the red queen and one of your discs on the same or next shot to cover it. Clear all nine of your discs after either side covers the queen. Otherwise your last disc comes back.','Got it',()=>{})
+$('help').onclick=()=>show('Carrom · house rules',`
+<strong>1. Break and aim</strong><br>Black starts at the bottom. Ivory plays from the top. Tap your baseline to place the striker. Pull back and release to shoot. A longer pull gives more power. Return to the center to cancel.<br><br>
+<strong>2. Take turns</strong><br>Pocket your color to play again. A miss passes the turn. Your opponent gets credit for their coins even if you sink them.<br><br>
+<strong>3. Cover the queen</strong><br>Pocket the red queen and your own coin on the same shot or your next shot. If you miss the cover or foul, the queen comes back. A crown shows who covered it.<br><br>
+<strong>4. Striker foul</strong><br>Pocket the striker and you lose your turn. One of your coins returns to the board. If none is available, a minus sign shows how many coins you owe. Your next pocketed coins pay that debt.<br><br>
+<strong>5. Win the board</strong><br>Clear all nine of your coins after either player covers the queen. Until then your last coin returns. If both colors finish together after a cover, the shooter wins.`,'Got it',()=>{})
 start(false);requestAnimationFrame(frame)
 </script></html>
