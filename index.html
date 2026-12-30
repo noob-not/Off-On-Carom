@@ -254,6 +254,15 @@ function step(dt){
   let dx=b.x-a.x,dy=b.y-a.y,r=a.r+b.r
   if(dx*dx+dy*dy>=r*r)continue
   let d=Math.hypot(dx,dy)||.001,nx=dx/d,ny=dy/d,gap=(r-d)/2
+  // Resolve the angle at first contact, before a fast shot penetrates the coin.
+  const ux=a.vx-b.vx,uy=a.vy-b.vy,approach=ux*dx+uy*dy
+  if(approach>0){
+   const speed2=ux*ux+uy*uy
+   const rewind=(r*r-d*d)/(approach+Math.sqrt(approach*approach+speed2*(r*r-d*d)))
+   if(rewind<=dt*1.05){
+    nx=(dx+rewind*ux)/r;ny=(dy+rewind*uy)/r
+   }
+  }
   a.x-=nx*gap;a.y-=ny*gap;b.x+=nx*gap;b.y+=ny*gap
   let v=((a.vx-b.vx)*nx+(a.vy-b.vy)*ny)*.96
   if(v>0){effect("click",v/640);a.vx-=nx*v;a.vy-=ny*v;b.vx+=nx*v;b.vy+=ny*v}
@@ -298,6 +307,48 @@ function point(e){
  let r=board.getBoundingClientRect()
  return {x:(e.clientX-r.left)*720/r.width,y:(e.clientY-r.top)*720/r.height}
 }
+// Sweep a disc along a unit ray up to the first rail, pocket or other disc.
+function traceDisc(p,dx,dy){
+ const rail=(s,v)=>v===0?Infinity:((v>0?682-p.r:38+p.r)-s)/v
+ let length=Math.min(rail(p.x,dx),rail(p.y,dy)),coin=null,pocket=false
+ function test(x,y,r,target){
+  const rx=x-p.x,ry=y-p.y,along=rx*dx+ry*dy,side=rx*dy-ry*dx
+  if(along<=0||Math.abs(side)>=r)return
+  const entry=Math.max(0,along-Math.sqrt(r*r-side*side))
+  if(entry<length){length=entry;coin=target;pocket=!target}
+ }
+ for(const [x,y] of holes)test(x,y,22,null)
+ for(const q of pieces)if(q!==p&&!q.out)test(q.x,q.y,p.r+q.r,q)
+ return {x:p.x+length*dx,y:p.y+length*dy,length,coin,pocket}
+}
+function pathSegment(p,end,color){
+ const angle=Math.atan2(end.y-p.y,end.x-p.x)
+ c.save();c.translate(p.x,p.y);c.rotate(angle);c.lineCap='round'
+ const n=end.length
+ if(n>p.r){
+  line(p.r,0,n,0,'#fff9dfdb',7)
+  line(p.r,0,n,0,color,3.6)
+  if(n>p.r+22)for(const sign of [-1,1]){
+   line(n-12,sign*6,n-2,0,color,3.6)
+  }
+ }
+ c.restore()
+}
+function drawGuide(v){
+ if(v.power<=.065)return
+ const speed=Math.hypot(v.x,v.y)
+ const hit=traceDisc(striker,v.x/speed,v.y/speed)
+ pathSegment(striker,hit,'#124945')
+ if(!hit.coin)return
+ disk(hit.x,hit.y,striker.r,'#ffffff48')
+ disk(hit.x,hit.y,striker.r,'#124945',2)
+ const q=hit.coin,d=distance(q,hit)
+ const end=traceDisc(q,(q.x-hit.x)/d,(q.y-hit.y)/d)
+ pathSegment(q,end,'#b3361e')
+ disk(q.x,q.y,q.r+2,'#fff5b0',2)
+ if(end.pocket)disk(end.x,end.y,5,'#ffd270')
+}
+
 function velocity(){
  const x=striker.x-drag.x,y=striker.y-drag.y,d=Math.hypot(x,y)||1,power=Math.min(1,d/112)
  return {x:x/d*power*1440,y:y/d*power*1440,power}
@@ -415,10 +466,11 @@ function frame(t){
   disk(striker.x,striker.y,24+Math.sin(t/250)*2,'#fffceb',2.5)
   if(drag){
    let v=velocity(),x=striker.x,y=striker.y,a=Math.atan2(v.y,v.x)
+   drawGuide(v)
    c.save();c.translate(x,y);c.rotate(a)
-   for(let i=32;i<42+v.power*270;i+=12){if(x+i*Math.cos(a)<39||x+i*Math.cos(a)>681||y+i*Math.sin(a)<39||y+i*Math.sin(a)>681)break;disk(i,0,2.7,'#103e48')}
    line(-22,0,-22-v.power*95,0,'#fff9df',9);line(-22,0,-22-v.power*95,0,v.power>.85?red:'#158c92',5)
    c.restore()
+   $('hint').textContent='Teal shows the striker path. Orange shows the coin direction.'
    $('status').textContent='Power '+Math.round(v.power*100)+'%'
   }
  }
@@ -442,7 +494,7 @@ $('cpu').onclick=()=>{if(local)change(false)}
 $('duo').onclick=()=>{if(!local)change(true)}
 $('restart').onclick=()=>change(local)
 $('help').onclick=()=>show('Carrom · house rules',`
-<strong>1. Break and aim</strong><br>Black starts at the bottom. Ivory plays from the top. Tap your baseline to place the striker. Pull back and release to shoot. A longer pull gives more power. Return to the center to cancel.<br><br>
+<strong>1. Break and aim</strong><br>Black starts at the bottom. Ivory plays from the top. Tap your baseline to place the striker. Pull back and release to shoot. Teal shows the striker path. Orange shows the first coin’s direction. The lines show direction only. A longer pull gives more power. Return to the center to cancel.<br><br>
 <strong>2. Take turns</strong><br>Pocket your color to play again. A miss passes the turn. Your opponent gets credit for their coins even if you sink them.<br><br>
 <strong>3. Cover the queen</strong><br>Pocket the red queen and your own coin on the same shot or your next shot. If you miss the cover or foul, the queen comes back. A crown shows who covered it.<br><br>
 <strong>4. Striker foul</strong><br>Pocket the striker and you lose your turn. One of your coins returns to the board. If none is available, a minus sign shows how many coins you owe. Your next pocketed coins pay that debt.<br><br>

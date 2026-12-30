@@ -9,7 +9,7 @@ A single-file carrom game by NOOBNOT. Download [index.html](https://github.com/n
 
 ## How to shoot
 
-Tap or click along your baseline to position the striker. Pull back from the striker, check the dotted aim guide and release. Pull farther for more power. Move back to the center before releasing to cancel.
+Tap or click along your baseline to position the striker. Pull back from the striker, check the two-part aim guide and release. The teal line shows the striker path. The orange line projects the first coin’s direction until another coin, a rail or a pocket. The guide shows direction, not stopping distance. Pull farther for more power. Move back to the center before releasing to cancel.
 
 ## House rules
 
@@ -23,7 +23,7 @@ Edit index.html directly. To serve it locally, run `python3 -m http.server 8000`
 
 ## Android
 
-[Download off-on carom 1.1 for Android](https://github.com/noob-not/Off-On-Carom/raw/refs/heads/main/Off-On-Carom.apk). The app targets Android 8.0 or newer with an up-to-date Android System WebView. It works offline and supports portrait and landscape.
+[Download off-on carom 1.2 for Android](https://github.com/noob-not/Off-On-Carom/raw/refs/heads/main/Off-On-Carom.apk). The app targets Android 8.0 or newer with an up-to-date Android System WebView. It works offline and supports portrait and landscape.
 
 ## Customize your pieces
 
