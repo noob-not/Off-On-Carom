@@ -9,7 +9,7 @@ A single-file carrom game by NOOBNOT. Download [index.html](https://github.com/n
 
 ## How to shoot
 
-Tap or click along your baseline to position the blue striker. Pull back from the striker, check the dotted aim guide and release. Pull farther for more power. Move back to the center before releasing to cancel.
+Tap or click along your baseline to position the striker. Pull back from the striker, check the dotted aim guide and release. Pull farther for more power. Move back to the center before releasing to cancel.
 
 ## House rules
 
@@ -20,3 +20,15 @@ Cover the red queen by sinking a disc of your color on the same shot or the next
 ## Development
 
 Edit index.html directly. To serve it locally, run `python3 -m http.server 8000` from the repository and open http://localhost:8000. The board uses Canvas 2D and pointer events. There are no build steps or third-party dependencies.
+
+## Android
+
+[Download off-on carom 1.0 for Android](https://github.com/noob-not/Off-On-Carom/raw/refs/heads/main/Off-On-Carom.apk). The app targets Android 8.0 or newer with an up-to-date Android System WebView. It works offline and supports portrait and landscape.
+
+## Customize your pieces
+
+Open **Striker & coins** to preview four striker designs, pick a striker color and choose a coin set. Tap **Apply** to keep the selection on this device. The designs are cosmetic and preserve the same shot physics. In local multiplayer, both players share the design.
+
+## Building the APK
+
+Use a JDK and Android SDK Build Tools 35 on your PATH. Set ANDROID_JAR to the Android 35 platform android.jar, KEYSTORE to your private signing keystore and PASSWORD_FILE to a private file containing its password. Run `bash android/build.sh`. Keep the signing files outside the repository.

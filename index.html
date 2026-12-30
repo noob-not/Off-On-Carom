@@ -13,14 +13,32 @@ b{margin-left:auto;font-size:22px}sub{font-size:13px;color:#c4d0c5;vertical-alig
 footer{display:flex;justify-content:space-between;gap:8px}footer button{flex:1;border:1px solid #ffffff35}
 canvas{width:min(63vw,92dvh,870px);aspect-ratio:1;touch-action:none;cursor:crosshair;border-radius:4%;box-shadow:0 23px 42px #0007,0 6px 0 #27150f}
 dialog{max-width:min(420px,92vw);background:#103c39;color:inherit;border:1px solid #c59555;border-radius:20px;padding:26px}dialog::backdrop{background:#021411b8}h2{font:32px Georgia;margin:0}dialog button{width:100%}
-@media(max-aspect-ratio:11/10){main{flex-direction:column;gap:12px;padding:10px;width:100%}aside{display:contents}header{font-size:32px}small{display:none}nav{margin:0;width:min(95vw,470px)}nav button{padding:7px}section{display:flex;width:min(95vw,640px);gap:10px}.player{margin:0;flex:1;padding:8px;gap:6px;font-size:13px}.player:before{width:22px;height:22px}b{font-size:17px}canvas{order:3;width:min(95vw,65dvh)}#status{order:4;margin:5px 0 0;font-size:22px}#hint{order:5;min-height:0;margin:0;text-align:center;font-size:13px}footer{order:6;width:min(92vw,450px)}}
+@media(max-aspect-ratio:11/10){main{flex-direction:column;gap:12px;padding:10px;width:100%}aside{display:contents}header{font-size:32px}small{display:none}nav{margin:0;width:min(94vw,470px)}nav button{padding:7px}section{display:flex;width:min(94vw,640px);gap:10px}.player{margin:0;flex:1;padding:8px;gap:6px;font-size:13px}.player:before{width:22px;height:22px}b{font-size:17px}canvas{order:3;width:min(95vw,65dvh)}#status{order:4;margin:5px 0 0;font-size:22px}#hint{order:5;min-height:0;margin:0;text-align:center;font-size:13px}footer{order:6;width:min(92vw,450px)}}
 @media(max-height:560px) and (min-aspect-ratio:11/10){main{padding:5px;gap:3vw}aside{width:30vw;min-width:215px}small{display:none}header{font-size:30px}nav{margin:8px 0}.player,nav button,footer button{padding:6px}.player{margin:5px 0}#status{margin-top:10px;font-size:20px}#hint{margin:4px 0;font-size:12px;min-height:40px}}
+
+#custom{display:block;width:100%;background:#06332f;color:#f8cd88;border:1px solid #e7bc755e;margin-bottom:9px}
+#shop{width:min(540px,95vw);max-height:91dvh;padding:20px;overflow:auto}
+#shop h2{font-size:27px}
+#shop label{display:flex;align-items:center;justify-content:space-between;padding:12px 0 7px;color:#f4c881}
+#shop input{width:46px;height:28px;padding:1px;background:transparent;border:1px solid #cfad71;border-radius:6px}
+.choices{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.choices button{padding:6px 0 10px;border:1px solid #ffffff30;font-size:12px;background:#082925}
+.choices [aria-pressed=true]{border-color:#ffc86e;background:#225148;color:#ffce79}
+.choices canvas{display:block;aspect-ratio:auto;width:100%;height:auto;box-shadow:none;cursor:pointer;touch-action:auto}
+#shop footer{margin-top:20px;width:100%}
+@media(max-aspect-ratio:11/10){#custom{order:6;width:min(92vw,450px);margin:0;padding:8px}canvas#board{width:min(94vw,58dvh)}}
+@media(max-height:560px){#custom{padding:6px;margin-bottom:5px}#shop{padding:12px}#shop h2{font-size:21px}#shop label{padding:4px 0}#shop footer{margin-top:8px}.choices canvas{width:80px;margin:auto}.choices button{padding:0 0 5px}}
 </style>
 <main><aside><small>◆　 NOOBNOT　 ◆</small><header>off-on <i>carom</i></header>
 <nav><button id=cpu class=on>Vs Computer</button><button id=duo>2 Players</button></nav>
 <section><div class=player id=dark><span></span><b></b></div><div class=player id=light><span></span><b></b></div></section>
-<div id=status></div><p id=hint></p><footer><button id=help>How to play</button><button id=restart>↻ New game</button></footer></aside>
-<canvas width=1440 height=1440 id=board aria-label="Carrom board. Drag back from the blue striker to shoot."></canvas></main>
+<div id=status></div><p id=hint></p><button id=custom>✦　Striker &amp; coins</button><footer><button id=help>How to play</button><button id=restart>↻ New game</button></footer></aside>
+<canvas width=1440 height=1440 id=board aria-label="Carrom board. Drag back from the striker to shoot."></canvas></main>
+<dialog id=shop><h2>Striker &amp; coins</h2>
+<label for=tint>Striker · choose a color<input type=color id=tint></label>
+<div class=choices id=strikerOptions></div>
+<label>Coin set</label><div class=choices id=coinsOptions></div>
+<footer><button id=discard>Cancel</button><button id=save class=on>Apply</button></footer></dialog>
 <dialog id=panel><h2 id=heading></h2><p id=copy></p><button class=on id=yes>Continue</button><button id=no>Cancel</button></dialog>
 <script>
 const $=s=>document.getElementById(s),board=$('board'),ctx=board.getContext('2d'),wood=document.createElement('canvas')
@@ -85,7 +103,7 @@ function score(t){return pieces.filter(p=>p.type===t&&p.out).length}
 function ui(){
  for(let i=0;i<2;i++){let el=$(i?'light':'dark');el.classList.toggle('active',i===turn);el.firstChild.textContent=names()[i]+(covered===i?' ♛':'');el.lastChild.innerHTML=score(i)+'<sub> / 9</sub>'}
  $('status').textContent=winner>=0?names()[winner]+(local||winner?' wins!':' win!'):bot()?'Computer is aiming…':local?names()[turn]+'’s turn':'Your turn'
- $('hint').textContent=winner>=0?'Start a new game for another round.':pending>=0?'Cover the queen by pocketing your own disc now.':bot()?'You play black. The computer plays ivory.':'Tap the baseline to place. Pull back from the blue striker and release to shoot.'
+ $('hint').textContent=winner>=0?'Start a new game for another round.':pending>=0?'Cover the queen by pocketing your own disc now.':bot()?'You play black. The computer plays ivory.':'Tap the baseline to place. Pull back from the striker and release to shoot.'
 }
 function respot(p){
  p.vx=p.vy=0
@@ -200,20 +218,91 @@ board.onpointerup=e=>{
 }
 board.onpointercancel=board.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;ui()}}
 const palette=[['#575454','#171618','#060505'],['#fff8e2','#f2d49f','#997043'],['#ff6c55','#cb1c27','#780d16'],['#70eaff','#1284b0','#083652']]
-function drawPiece(p){
+const designs=['Lagoon','Sunburst','Jade','Violet']
+const accents=['#1284b0','#d9741d','#087452','#743db7']
+const coinNames=['Classic','Crown','Lotus','Orbit']
+const skinKey='off-on-carom.styles'
+let style={striker:0,coins:0,color:accents[0]},draft
+try{
+ const saved=JSON.parse(localStorage.getItem(skinKey))
+ if(saved&&designs[saved.striker]&&coinNames[saved.coins]&&/^#[0-9a-f]{6}$/i.test(saved.color))style=saved
+}catch{}
+function decorate(p,scheme){
+ const i=p.type===3?scheme.striker:scheme.coins
+ const edge=p.type===1?'#88522a':p.type===0?'#f4cd87':'#fff1bc'
+ c.save();c.translate(p.x,p.y);c.scale(p.r,p.r)
+ if(p.type===3){
+  disk(0,0,.93,scheme.color);disk(0,0,.87,'#ffffff99',.045)
+  disk(0,0,.74,'#00000030')
+ }
+ if(i||p.type===3){
+  disk(0,0,.68,p.type===3?scheme.color:palette[p.type][1])
+  disk(0,0,.7,edge,.045)
+  for(let k=0;k<8;k++){
+   c.rotate(pi/4)
+   if(i===1&&p.type!==3){c.rotate(-pi/8);c.beginPath();c.moveTo(0,-.64);c.lineTo(.15,-.36);c.lineTo(0,-.27);c.lineTo(-.15,-.36);c.fillStyle=edge;c.fill();c.rotate(pi/8)}else if(i===1){
+    c.beginPath();c.moveTo(0,-.66);c.lineTo(.13,-.24);c.lineTo(-.13,-.24);c.fillStyle=edge;c.fill()
+   }else if(i===2){
+    c.beginPath();c.ellipse(0,-.415,.108,.23,0,0,tau);c.fillStyle=edge;c.fill()
+   }else if(i===3)disk(0,-.5,.105,edge)
+   else disk(0,-.54,.054,edge)
+  }
+  disk(0,0,.24,edge);disk(0,0,.13,p.type===3?scheme.color:palette[p.type][2])
+ }
+ c.restore()
+}
+function preview(){
+ $('tint').value=draft.color
+ for(const key of ['striker','coins']){
+  const root=$(key+'Options')
+  root.replaceChildren()
+  const list=key==='striker'?designs:coinNames
+  list.forEach((name,i)=>{
+   const btn=document.createElement('button'),icon=document.createElement('canvas')
+   btn.setAttribute('aria-pressed',draft[key]===i)
+   icon.width=180;icon.height=114
+   btn.append(icon,name);root.append(btn)
+   const old=c;c=icon.getContext('2d')
+   const sample={...draft,[key]:i}
+   if(key==='striker'){
+    if(i!==draft.striker)sample.color=accents[i]
+    drawPiece(piece(90,54,3),sample,2.4)
+   }else{
+    for(let t=0;t<3;t++)drawPiece(piece(54+t*36,t===1?73:42,[0,2,1][t]),sample,2.05)
+   }
+   c=old
+   btn.onclick=()=>{draft[key]=i;if(key==='striker')draft.color=accents[i];preview()}
+  })
+ }
+}
+$('custom').onclick=()=>{
+ drag=null;draft={...style};preview();$('shop').showModal()
+}
+$('tint').oninput=e=>{draft.color=e.target.value;preview()}
+$('save').onclick=()=>{
+ style=draft
+ try{localStorage.setItem(skinKey,JSON.stringify(style))}catch{}
+ $('shop').close()
+}
+$('discard').onclick=()=>$('shop').close()
+window.cancelAim=()=>{drag=null;ui()}
+window.addEventListener('blur',window.cancelAim)
+
+function drawPiece(p,scheme=style,scale=1){
  if(p.out)return
+ c.save();c.translate(p.x,p.y);c.scale(scale,scale);c.translate(-p.x,-p.y)
  const {x,y,r,type}=p,[a,b,d]=palette[type]
  c.shadowColor='#37160088';c.shadowBlur=7;c.shadowOffsetY=5;disk(x,y+1,r,d)
  c.shadowBlur=c.shadowOffsetY=0
  disk(x,y,r-.6,grad(x-r,y-r,x+r,y+r,a,b,d))
  disk(x,y,r*.72,a,1);disk(x,y,r*.57,d,1)
  disk(x,y,r*.44,grad(x,y-r*.5,x,y+r*.5,b,a))
- if(type===3){disk(x,y,5,'#f4f5d3');disk(x,y,3,'#184866')}
+ decorate(p,scheme);c.restore()
 }
 let last=performance.now()
 function frame(t){
  const elapsed=Math.min(.05,(t-last)/1000);last=t
- if(!$('panel').open&&!document.hidden){
+ if(!$('panel').open&&!$('shop').open&&!document.hidden){
   if(phase==='aim'&&bot()&&t>botTime)computer()
   const n=Math.ceil(elapsed*240)
   for(let i=0;i<n&&phase==='roll';i++)step(elapsed/n)
@@ -230,7 +319,7 @@ function frame(t){
    $('status').textContent='Power '+Math.round(v.power*100)+'%'
   }
  }
- pieces.forEach(drawPiece)
+ pieces.forEach(p=>drawPiece(p))
  if(phase!=='end')drawPiece(striker)
  requestAnimationFrame(frame)
 }
@@ -249,6 +338,6 @@ function change(mode){
 $('cpu').onclick=()=>{if(local)change(false)}
 $('duo').onclick=()=>{if(!local)change(true)}
 $('restart').onclick=()=>change(local)
-$('help').onclick=()=>show('How to play','<strong>Black breaks from the bottom.</strong> Ivory plays from the top. Choose 2 Players to take turns on one device.<br><br>Tap along your baseline to place the blue striker. Drag back from it and release. A longer pull gives more power. Return to the center to cancel.<br><br>Pocket your color to shoot again. Sinking the striker costs your turn and returns one of your discs if possible.<br><br>Pocket the red queen and one of your discs on the same or next shot to cover it. Clear all nine of your discs after either side covers the queen. Otherwise your last disc comes back.','Got it',()=>{})
+$('help').onclick=()=>show('How to play','<strong>Black breaks from the bottom.</strong> Ivory plays from the top. Choose 2 Players to take turns on one device.<br><br>Tap along your baseline to place the striker. Drag back from it and release. A longer pull gives more power. Return to the center to cancel.<br><br>Pocket your color to shoot again. Sinking the striker costs your turn and returns one of your discs if possible.<br><br>Pocket the red queen and one of your discs on the same or next shot to cover it. Clear all nine of your discs after either side covers the queen. Otherwise your last disc comes back.','Got it',()=>{})
 start(false);requestAnimationFrame(frame)
 </script></html>
